@@ -1,53 +1,78 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses (start or
-// restart, pause) are queued as bit flags and taken once by the loop, so a press between two
-// frames is never lost and never counted twice.
+// Pointer input: map the browser's click to logical canvas coordinates, hit-test the hotspots and
+// the satchel, and drive small cursor and hover feedback so the scene answers at once.
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
+import { VIEW, HOTSPOTS } from './config.js';
+import { INVENTORY, SLOT } from './ui.js';
+import { clickHotspot, selectItem } from './state.js';
 
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const CONFIRM = new Set(['Space', 'Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
+function toLogical(canvas, event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = ((event.clientX - rect.left) / rect.width) * VIEW.width;
+  const y = ((event.clientY - rect.top) / rect.height) * VIEW.height;
+  return { x, y };
+}
 
-export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
+function inside(rect, x, y) {
+  return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+}
 
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
+/** The hotspot under a point, or null. */
+function hotspotAt(state, x, y) {
+  if (state.view !== 'play') return null;
+  for (const hot of HOTSPOTS) {
+    if (inside(hot.rect, x, y)) return hot;
+  }
+  return null;
+}
 
-  return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
-    },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
-  };
+/** The inventory item index under a point, or -1. */
+function itemAt(state, x, y) {
+  if (state.view !== 'play') return -1;
+  const startX = INVENTORY.x + 92;
+  for (let i = 0; i < state.inventory.length; i += 1) {
+    const boxX = startX + i * (SLOT.size + 14);
+    const boxY = INVENTORY.y + (INVENTORY.h - SLOT.size) / 2;
+    if (inside({ x: boxX, y: boxY, w: SLOT.size, h: SLOT.size }, x, y)) return i;
+  }
+  return -1;
+}
+
+/**
+ * Attach pointer handling. `redraw` is called after any state change so the frame updates even
+ * when the render loop is otherwise idle.
+ */
+export function createInput(canvas, state, redraw) {
+  function updateHover(event) {
+    const { x, y } = toLogical(canvas, event);
+    const hot = hotspotAt(state, x, y);
+    const item = itemAt(state, x, y);
+    state.hover = hot ? hot.id : null;
+    canvas.style.cursor = hot || item >= 0 ? 'pointer' : 'default';
+  }
+
+  function onClick(event) {
+    const { x, y } = toLogical(canvas, event);
+    if (state.view === 'title') {
+      state.view = 'play';
+      state.line = '';
+      redraw();
+      return;
+    }
+    if (state.view === 'ending') return;
+    const item = itemAt(state, x, y);
+    if (item >= 0) {
+      selectItem(state, state.inventory[item]);
+      redraw();
+      return;
+    }
+    const hot = hotspotAt(state, x, y);
+    if (hot) {
+      state.line = clickHotspot(state, hot.id);
+      if (state.flags.handsSet) state.view = 'ending';
+      redraw();
+    }
+  }
+
+  canvas.addEventListener('pointermove', updateHover);
+  canvas.addEventListener('pointerdown', onClick);
 }

@@ -1,61 +1,47 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// Layout and tuning for "The Clockmaker's Confession", an original point-and-click game.
+// The world is drawn on one logical canvas and scaled to fit the window, so screenshots are
+// framed the same way on every machine.
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+export const VIEW = { width: 1280, height: 720 };
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
-export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+// The coloured bands the scene is composed in, top to bottom (wall, dado, floor).
+export const ROOM = {
+  wallTop: 0,
+  wallBottom: 470,
+  floorTop: 470,
+  floorBottom: 720,
 };
 
-export const LIVES = 3;
+// The three hotspots, each a rectangle over a drawn object, with the word the cursor shows.
+// `rect` is in logical canvas pixels; the centre is where the sparkle and its label sit.
+export const HOTSPOTS = [
+  { id: 'bench', label: 'Workbench', rect: { x: 96, y: 402, w: 340, h: 138 } },
+  { id: 'shelf', label: 'Bookshelf', rect: { x: 690, y: 150, w: 292, h: 300 } },
+  { id: 'clock', label: 'Grandfather Clock', rect: { x: 1032, y: 118, w: 176, h: 402 } },
+];
 
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+// The inventory holds a small set of named objects; each has a one-word caption and a draw icon key.
+export const ITEMS = {
+  key: { name: 'Brass Key', icon: 'key' },
+  watch: { name: 'Pocket Watch', icon: 'watch' },
+  letter: { name: 'Sealed Letter', icon: 'letter' },
 };
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
+// A palette shared by the artwork so the scene reads as one illustration.
 export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
+  wallHi: '#4a3b2f',
+  wallLo: '#241b16',
+  dado: '#3a2a20',
+  floorHi: '#2c211a',
+  floorLo: '#150f0b',
+  wood: '#5a3d27',
+  woodDark: '#3a2617',
+  brass: '#d8a44a',
+  brassHi: '#f4d489',
+  lamp: '#ffcf8a',
+  moon: '#bcd4ff',
+  ink: '#efe4cf',
+  inkDim: '#b9a98c',
+  accent: '#e8b45a',
+  shadow: 'rgba(6,4,3,0.55)',
 };
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
